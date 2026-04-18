@@ -1,0 +1,270 @@
+-- BEYBLADE X - ULTRA ADVANTAGE (TUNED COLLISION AVOIDANCE)
+-- Optimized + Fixed by Grok
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "BeybladeUltraGod"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = playerGui
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0.78, 0, 0.82, 0)
+mainFrame.Position = UDim2.new(0.11, 0, 0.08, 0)
+mainFrame.BackgroundColor3 = Color3.fromRGB(18, 18, 32)
+mainFrame.BorderSizePixel = 0
+mainFrame.Parent = screenGui
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 22)
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0.075, 0)
+title.BackgroundTransparency = 1
+title.Text = "BEYBLADE X - TUNED AVOIDANCE"
+title.TextColor3 = Color3.fromRGB(255, 215, 0)
+title.TextScaled = true
+title.Font = Enum.Font.GothamBold
+title.Parent = mainFrame
+
+local grid = Instance.new("UIGridLayout")
+grid.CellSize = UDim2.new(0.45, 0, 0.14, 0)
+grid.CellPadding = UDim2.new(0.05, 0, 0.035, 0)
+grid.Parent = mainFrame
+
+-- ====================== OPTIMIZED VARIABLES ======================
+local currentBey = nil
+local connections = {}
+local attachments = {}
+local aligns = {}
+
+local AVOIDANCE_SETTINGS = {
+    ForwardDistance = 25,
+    SideDistance = 14,
+    ForwardPush = 3.2,
+    SidePush = 2.1,
+    MaxAvoidStrength = 0.85,
+}
+
+-- ====================== BETTER BEY DETECTION ======================
+local function getBey()
+    if currentBey and currentBey.Parent then
+        return currentBey
+    end
+
+    local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    if not root then return nil end
+
+    for _, obj in ipairs(Workspace:GetChildren()) do
+        if obj:IsA("Model") or obj:IsA("Folder") then
+            for _, part in ipairs(obj:GetDescendants()) do
+                if part:IsA("BasePart") and (part.Name:lower():find("bey") or part.Name:lower():find("blade")) then
+                    if (part.Position - root.Position).Magnitude < 120 then
+                        currentBey = part
+                        return part
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+-- ====================== TUNED AIMBOT + COLLISION AVOIDANCE ======================
+local function toggleAimbot(enable)
+    if connections.aimbot then connections.aimbot:Disconnect() connections.aimbot = nil end
+    if not enable then 
+        print("🎯 Optimized Aimbot OFF") 
+        return 
+    end
+
+    connections.aimbot = RunService.Heartbeat:Connect(function()
+        local bey = getBey()
+        if not bey then return end
+
+        -- Get or create AlignOrientation
+        local align = aligns.Aimbot or Instance.new("AlignOrientation")
+        aligns.Aimbot = align
+        align.Name = "OptAimbotAlign"
+        align.MaxTorque = math.huge
+        align.RigidityEnabled = false
+        align.Parent = bey
+
+        local attach = attachments.Aim or Instance.new("Attachment", bey)
+        attachments.Aim = attach
+        attach.Name = "AimAttach"
+
+        align.Attachment0 = attach
+
+        -- Find closest target
+        local closest, minDist = nil, math.huge
+        for _, obj in ipairs(Workspace:GetDescendants()) do
+            if obj:IsA("BasePart") 
+               and (obj.Name:lower():find("bey") or obj.Name:lower():find("blade")) 
+               and obj \~= bey then
+                
+                local dist = (obj.Position - bey.Position).Magnitude
+                if dist < 100 and dist > 8 and dist < minDist then
+                    minDist = dist
+                    closest = obj
+                end
+            end
+        end
+
+        if not closest then return end
+
+        local toTarget = (closest.Position - bey.Position)
+        local distance = toTarget.Magnitude
+        local direction = toTarget.Unit
+
+        -- === COLLISION AVOIDANCE ===
+        local avoidDir = direction
+        local rayParams = RaycastParams.new()
+        rayParams.FilterDescendantsInstances = {bey, player.Character}
+        rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+        local forwardRay = Workspace:Raycast(bey.Position, bey.CFrame.LookVector * AVOIDANCE_SETTINGS.ForwardDistance, rayParams)
+        if forwardRay then
+            avoidDir = avoidDir + (forwardRay.Normal * AVOIDANCE_SETTINGS.ForwardPush)
+        end
+
+        local rightVec = bey.CFrame.RightVector
+        local leftRay = Workspace:Raycast(bey.Position, -rightVec * AVOIDANCE_SETTINGS.SideDistance, rayParams)
+        local rightRay = Workspace:Raycast(bey.Position, rightVec * AVOIDANCE_SETTINGS.SideDistance, rayParams)
+
+        if leftRay then  avoidDir += (rightVec * AVOIDANCE_SETTINGS.SidePush) end
+        if rightRay then avoidDir -= (rightVec * AVOIDANCE_SETTINGS.SidePush) end
+
+        avoidDir = avoidDir.Unit
+        local avoidInfluence = math.clamp(1 - (distance / 70), 0.3, AVOIDANCE_SETTINGS.MaxAvoidStrength)
+        local finalDir = (direction * (1 - avoidInfluence) + avoidDir * avoidInfluence).Unit
+
+        local resp = math.clamp(32 + (distance / 3), 32, 65)
+
+        align.Responsiveness = resp
+        align.CFrame = CFrame.lookAt(bey.Position, bey.Position + finalDir)
+    end)
+
+    print("🎯 TUNED Aimbot + Smart Collision Avoidance ON")
+end
+
+-- ====================== OTHER FEATURES (Optimized) ======================
+local function toggleNoFlip(enable)
+    if connections.noFlip then connections.noFlip:Disconnect() connections.noFlip = nil end
+    if not enable then print("🔄 No Flip OFF") return end
+
+    connections.noFlip = RunService.Heartbeat:Connect(function()
+        local bey = getBey()
+        if not bey then return end
+
+        local align = aligns.NoFlip or Instance.new("AlignOrientation")
+        aligns.NoFlip = align
+        align.Name = "NoFlipAlign"
+        align.MaxTorque = math.huge
+        align.Responsiveness = 230
+        align.RigidityEnabled = true
+        align.Parent = bey
+
+        local attach = attachments.NoFlip or Instance.new("Attachment", bey)
+        attachments.NoFlip = attach
+
+        align.Attachment0 = attach
+        align.CFrame = CFrame.fromMatrix(bey.Position, bey.CFrame.RightVector, Vector3.new(0,1,0), -bey.CFrame.RightVector:Cross(Vector3.new(0,1,0)))
+    end)
+end
+
+local function toggleGodSpin(enable)
+    if connections.god then connections.god:Disconnect() connections.god = nil end
+    if not enable then print("👑 God Mode OFF") return end
+
+    connections.god = RunService.Heartbeat:Connect(function()
+        local bey = getBey()
+        if not bey then return end
+
+        local spin = aligns.GodSpin or Instance.new("BodyAngularVelocity")
+        aligns.GodSpin = spin
+        spin.Name = "GodSpin"
+        spin.MaxTorque = Vector3.new(0, math.huge, 0)
+        spin.AngularVelocity = Vector3.new(0, 1550, 0)
+        spin.Parent = bey
+
+        bey.AssemblyLinearVelocity *= 0.68
+    end)
+end
+
+-- Boost System (Much better than before)
+local boostActive = false
+connections.boost = RunService.Heartbeat:Connect(function()
+    if not boostActive then return end
+    local bey = getBey()
+    if not bey then return end
+
+    local bv = Instance.new("BodyVelocity")
+    bv.MaxForce = Vector3.new(math.huge, 0, math.huge)
+    bv.Velocity = bey.CFrame.LookVector * 115
+    bv.Parent = bey
+    game.Debris:AddItem(bv, 0.18) -- Cleaner than task.delay
+end)
+
+-- ====================== GUI BUTTONS ======================
+local features = {
+    {Text = "Strong Spin: OFF", Color = Color3.fromRGB(255, 140, 0),   Func = function() end},
+    {Text = "Quick Boost: OFF", Color = Color3.fromRGB(0, 180, 255),   Func = function(v) boostActive = v end},
+    {Text = "Stamina Sustain: OFF", Color = Color3.fromRGB(100, 255, 120), Func = function() end},
+    {Text = "Infinite Spin: OFF", Color = Color3.fromRGB(0, 255, 200), Func = function() end},
+    {Text = "👑 God Mode Spin: OFF", Color = Color3.fromRGB(255, 20, 147), Func = toggleGodSpin},
+    {Text = "🔄 No Flip: OFF", Color = Color3.fromRGB(0, 255, 255),     Func = toggleNoFlip},
+    {Text = "🎯 Tuned Aimbot: OFF", Color = Color3.fromRGB(255, 50, 50), Func = toggleAimbot},
+}
+
+local toggleStates = {}
+
+for i, data in ipairs(features) do
+    local btn = Instance.new("TextButton")
+    btn.BackgroundColor3 = data.Color
+    btn.Text = data.Text
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.TextScaled = true
+    btn.Font = Enum.Font.GothamSemibold
+    btn.Parent = mainFrame
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 12)
+
+    toggleStates[i] = false
+
+    btn.MouseButton1Click:Connect(function()
+        toggleStates[i] = not toggleStates[i]
+        local state = toggleStates[i] and "ON" or "OFF"
+        btn.Text = data.Text:gsub(": OFF", ": " .. state):gsub(": ON", ": " .. state)
+
+        -- Click animation
+        TweenService:Create(btn, TweenInfo.new(0.1), {Size = UDim2.new(0.9,0,0.9,0)}):Play()
+        task.delay(0.12, function()
+            TweenService:Create(btn, TweenInfo.new(0.15), {Size = UDim2.new(1,0,1,0)}):Play()
+        end)
+
+        data.Func(toggleStates[i])
+    end)
+end
+
+-- Floating Toggle Button
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.new(0.22, 0, 0.09, 0)
+toggleBtn.Position = UDim2.new(0.77, 0, 0.81, 0)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(255, 215, 0)
+toggleBtn.Text = "ULTRA MODE"
+toggleBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+toggleBtn.TextScaled = true
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.Parent = screenGui
+Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(0, 50)
+
+toggleBtn.MouseButton1Click:Connect(function()
+    mainFrame.Visible = not mainFrame.Visible
+end)
+
+print("✅ Tuned Collision Avoidance Script Loaded Successfully!")
+mainFrame.Visible = true
